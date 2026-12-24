@@ -47,7 +47,12 @@ openWakeWord runs TFLite models (`.tflite`) and ONNX models (`.onnx`). The
 
 - The default is `tflite` when `tflite_runtime` or `tensorflow.lite` imports.
 - In all other cases the default is `onnx`.
-- When you set `tflite` and no TFLite runtime imports, the plugin logs a warning and uses `onnx`.
+- When you set `tflite` and neither `tflite_runtime` nor `tensorflow.lite` imports, the plugin logs a
+  warning and uses `onnx`.
+
+openWakeWord runs TFLite models with `tflite_runtime` only. With `tensorflow.lite` alone,
+openWakeWord uses ONNX. For your own models, give `.onnx` files and set `inference_framework` to
+`onnx`.
 
 ## Threshold
 
@@ -79,7 +84,7 @@ gives each path to openWakeWord as it is. Each model in the list activates the w
 }
 ```
 
-Set `inference_framework` to the format of your files. Without a TFLite runtime, use `.onnx` files.
+Set `inference_framework` to the format of your files. Without `tflite_runtime`, use `.onnx` files.
 
 The plugin downloads nothing when `models` is set. openWakeWord 0.6.0 packages no model files. Its
 README shows a `download_models()` call before it loads a model from a path. Run this command one

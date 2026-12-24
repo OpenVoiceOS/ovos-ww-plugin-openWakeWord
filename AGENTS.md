@@ -14,12 +14,13 @@ OpenVoiceOS wake word plugin that runs openWakeWord models. It registers
 | `test/data/`, `test/fixtures/` | WAV clips for the tests |
 | `docs/` | User documentation and `check_examples.py` |
 | `readme.md` | Package readme. `pyproject.toml` names this file in lower case |
-| `.github/workflows/` | CI and release, from `OpenVoiceOS/gh-automations` |
+| `.github/workflows/` | CI and release. All but `conventional-label.yml` call workflows of `OpenVoiceOS/gh-automations` |
 
 ## Setup and test
 
-These commands follow `.github/workflows/build_tests.yml`. The tests download openWakeWord models,
-so they need an internet connection.
+The install and test commands follow `.github/workflows/build_tests.yml`. No workflow runs
+`docs/check_examples.py`, so run it after each change of the docs or the config keys. The tests
+download openWakeWord models, so they need an internet connection.
 
 ```bash
 uv venv
