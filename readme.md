@@ -1,72 +1,116 @@
-## Description
+# openWakeWord plugin for OpenVoiceOS
 
-This plugin adds [openWakeWord](https://www.github.com/dscripka/openwakeword) support to OpenVoiceOS (OVOS). openWakeWord is an open-source wake word detection system. It trains on synthetic data and runs on a single core of a Raspberry Pi 3.
+<!-- agent-hint
+covers: what the plugin does, how to install it, the mycroft.conf block, the config keys and a Python example
+source: ovos_ww_plugin_openwakeword/__init__.py, pyproject.toml, test/unittests/test_no_refire_after_detection.py
+generated: no
+verify: python3 docs/check_examples.py
+see: docs/index.md
+-->
+
+This [OpenVoiceOS](https://github.com/OpenVoiceOS) wake word plugin runs
+[openWakeWord](https://github.com/dscripka/openWakeWord) models. The OVOS listener uses it to
+detect the phrase that starts a command. openWakeWord trains its pretrained models on synthetic
+speech.
 
 ## Install
 
-On Python 3.11 and older, run this command:
+Install the plugin in the environment that runs OpenVoiceOS:
 
 ```bash
-pip install ovos-ww-plugin-openwakeword
+uv pip install --prerelease=allow ovos-ww-plugin-openwakeword
 ```
 
-On Python 3.12 and newer, a plain install fails to resolve: openwakeword
-requires tflite-runtime, and tflite-runtime has no wheels for these
-interpreters. Install openwakeword without its declared dependencies, then
-let this plugin provide the dependencies the onnx path needs:
+The `--prerelease=allow` flag is necessary because the correct scoring of multi-class models, such
+as `timer`, is in prereleases only.
+
+With Python 3.12 and newer, use these two commands instead:
 
 ```bash
-pip install --no-deps "openwakeword>=0.5.0,<1"
-pip install "ovos-ww-plugin-openwakeword[onnx]"
+uv pip install --no-deps "openwakeword>=0.5.0,<1"
+uv pip install --prerelease=allow "ovos-ww-plugin-openwakeword[onnx]"
 ```
 
-Set your wake word in `mycroft.conf`. Do not set the `models` key if you want the default model ("hey jarvis").
+On Linux, `openwakeword` requires `tflite-runtime`, which has no package for these Python
+versions. For this reason the plugin does not declare `openwakeword` as a dependency for them. The
+`onnx` extra installs the packages that ONNX inference needs.
 
-```json
-"listener": {
-    "wake_word": "hey_jarvis"
-},
-"hotwords": {
-  "hey_jarvis": {
-      "module": "ovos-ww-plugin-openwakeword"
-  }
-}
-```
+With Python before 3.12, the plugin requires `numpy<2`.
 
 ## Configuration
 
-The plugin accepts these extra options:
+Add this to `~/.config/mycroft/mycroft.conf`, then restart the listener:
 
 ```json
-"listener": {
+{
+  "listener": {
     "wake_word": "hey_jarvis"
-},
-"hotwords": {
-  "hey_jarvis": {
-      "module": "ovos-ww-plugin-openwakeword",
-      "models": ["path/to/openwakeword/model/hey_jarvis.tflite"],
-      "inference_framework": "tflite",
-      "custom_verifier_models": {"hey_jarvis": "path/to/openwakeword/custom/verifier/model.pkl"},
-      "threshold": 0.3,
-      "custom_verifier_threshold": 0.1
+  },
+  "hotwords": {
+    "hey_jarvis": {
+      "module": "ovos-ww-plugin-openwakeword"
+    }
   }
 }
 ```
 
-- `models`: paths to one or more openWakeWord models, in `.onnx` or `.tflite` format. Any model in the list can activate OVOS.
-- `inference_framework`: the format of the models in `models`. Use `tflite` or `onnx`. The plugin picks `tflite` when tflite-runtime is installed and `onnx` when it is not — on Python 3.12+ tflite-runtime is usually not installable, so `onnx` is the effective default there. openwakeword itself falls back to onnx at runtime when tflite-runtime is absent, even if `tflite` was requested.
+The section name is the key phrase. The plugin loads the pretrained model with that name.
 
-- `threshold`: the score needed to trigger activation. Higher values need a stronger match. The default, 0.5, works for most cases.
-- `custom_verifier_model` and `custom_verifier_threshold`: paths and settings for [custom verifier models](https://github.com/dscripka/openWakeWord/blob/main/docs/custom_verifier_models.md), supported since `openWakeWord>=0.3.0`. A custom verifier model can improve performance when the included pre-trained models do not fit your deployment.
+**Caution:** when no pretrained model file name contains the key phrase, the plugin loads all the
+pretrained models. Then each of their phrases activates the wake word. To use a different phrase,
+set `models`.
 
-See the [openWakeWord](https://www.github.com/dscripka/openwakeword) repository for more details.
+| Key | Default | Effect |
+|---|---|---|
+| `models` | not set | A list of model file paths. The plugin loads these files and downloads nothing. See [your own model files](docs/configuration.md#your-own-model-files). |
+| `inference_framework` | `tflite` or `onnx` | The format of the model files. The default is `tflite` when a TFLite runtime imports, and `onnx` when it does not. |
+| `threshold` | `0.5` | The plugin detects the wake word when a model score is this value or more. |
+| `custom_verifier_models` | `{}` | A map from a model name to a custom verifier model file. |
+| `custom_verifier_threshold` | `0.1` | The plugin gives this value to openWakeWord for the verifier models. |
 
-## Related projects
+The plugin ignores the `model` and `sensitivity` keys and logs a warning for each one.
 
-- [openWakeWord](https://www.github.com/dscripka/openwakeword): the wake word engine this plugin wraps.
-- [OVOS Plugin Manager](https://github.com/OpenVoiceOS/ovos-plugin-manager): loads and configures this plugin.
-- [ovos-ww-plugin-precise-lite](https://github.com/OpenVoiceOS/ovos-ww-plugin-precise-lite): another OVOS wake word plugin.
+## Example
+
+This example reads a test clip, so run it from the root of a clone of this repository:
+
+```python
+import wave
+
+from ovos_ww_plugin_openwakeword import OwwHotwordPlugin
+
+plugin = OwwHotwordPlugin("alexa", {"threshold": 0.5})
+detections = 0
+with wave.open("test/data/alexa_16k.wav", "rb") as clip:
+    while chunk := clip.readframes(1280):
+        plugin.update(chunk)
+        detections += plugin.found_wake_word()
+print(detections)
+```
+
+```text
+1
+```
+
+The first load downloads the `alexa` model, so it needs an internet connection.
+
+## Documentation
+
+| Page | What you get there |
+|---|---|
+| [Configuration](docs/configuration.md) | More wake words, the inference framework, your own models and verifiers. |
+| [Models](docs/models.md) | The pretrained models, their license, and how the plugin picks one. |
+| [Use from Python](docs/python.md) | The class, its methods and its attributes. |
+| [Wake word plugins, OVOS technical manual](https://openvoiceos.github.io/beta-technical-manual/wake-word-plugins/) | The wake word settings of the listener and the other engines. |
+
+## Credits
+
+[dscripka](https://github.com/dscripka) makes [openWakeWord](https://github.com/dscripka/openWakeWord),
+the engine that this plugin runs. The package metadata names dscripka as the author.
+[OVOS Plugin Manager](https://github.com/OpenVoiceOS/ovos-plugin-manager) loads the plugin.
 
 ## License
 
-Apache-2.0
+The plugin has the [Apache-2.0](LICENSE) license. The pretrained openWakeWord models have the
+[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) license, which does not
+permit commercial use.
