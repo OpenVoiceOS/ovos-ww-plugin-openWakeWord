@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.9a2](https://github.com/OpenVoiceOS/ovos-ww-plugin-openWakeWord/tree/0.4.9a2) (2026-12-25)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-ww-plugin-openWakeWord/compare/0.4.9a1...0.4.9a2)
+
+**Merged pull requests:**
+
+- docs: rewrite the README and add a docs folder [\#48](https://github.com/OpenVoiceOS/ovos-ww-plugin-openWakeWord/pull/48) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.4.9a1](https://github.com/OpenVoiceOS/ovos-ww-plugin-openWakeWord/tree/0.4.9a1) (2026-10-25)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-ww-plugin-openWakeWord/compare/0.4.8a1...0.4.9a1)
