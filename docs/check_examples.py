@@ -128,9 +128,24 @@ clip = re.search(r'wave\.open\("([^"]+)"', texts["readme.md"]).group(1)
 check((ROOT / clip).is_file() and Path(clip).name in refire, f"readme clip {clip} is the test clip")
 check(blocks(texts["docs/python.md"], "text") == ["6\n"] and "assertEqual(6, len(expected))" in multiclass,
       "docs/python.md output 6 is the timer label count that the test asserts")
-tests = "".join(p.read_text() for p in (ROOT / "test").rglob("*.py")) + source
-for row in re.findall(r"^\|[^|]+\| `(\w+)` \|$", texts["docs/models.md"], re.M):
-    check(row in tests or f'"{row.replace("_", " ")}"' in tests, f"key phrase {row} is in the code or tests")
+# key phrases that the constructor default or a test loads. A test names a phrase that is
+# not a pretrained model in mock_download.assert_any_call
+loaded = [ast.literal_eval(init.args.defaults[0])]
+not_pretrained = set()
+for path in (ROOT / "test").rglob("*.py"):
+    for node in ast.walk(ast.parse(path.read_text())):
+        if not isinstance(node, ast.Call):
+            continue
+        if ast.unparse(node.func) == cls.name:
+            values = node.args[:1] + [k.value for k in node.keywords if k.arg == "key_phrase"]
+            loaded += [v.value for v in values if isinstance(v, ast.Constant)]
+        elif ast.unparse(node.func).endswith(".assert_any_call") and node.args:
+            not_pretrained.update(ast.literal_eval(node.args[0]))
+loaded = {phrase.lower().replace(" ", "_") for phrase in loaded} - not_pretrained
+phrases = [cell.strip("`") for cell in rows(texts["docs/models.md"], "You say").values()]
+check(bool(phrases), "docs/models.md has the key phrase table")
+for phrase in phrases:
+    check(phrase in loaded, f"key phrase {phrase} is loaded by the constructor default or a test")
 
 for what in compared:
     print(("FAIL " if what in errors else "ok   ") + what)
